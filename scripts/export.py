@@ -49,6 +49,7 @@ import onnxruntime as ort
 import torch
 from kokoro import KModel
 from kokoro.model import KModelForONNX
+from quantize import quantize as quantize_weights
 
 OPSET = 17
 SAMPLE_RATE = 24000
@@ -209,10 +210,8 @@ def quantize(path: Path, fp16: bool, int8: bool) -> list[Path]:
         written.append(target)
 
     if int8:
-        from onnxruntime.quantization import QuantType, quantize_dynamic
-
         target = path.with_suffix(".int8.onnx")
-        quantize_dynamic(str(path), str(target), weight_type=QuantType.QInt8)
+        quantize_weights(path, target)
         written.append(target)
 
     for target in written:
