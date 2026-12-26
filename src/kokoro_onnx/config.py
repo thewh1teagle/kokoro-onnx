@@ -15,7 +15,7 @@ class EspeakConfig:
 class KoKoroConfig:
     def __init__(
         self,
-        model_path: str,
+        model_path: str | None,
         voices_path: str,
         espeak_config: EspeakConfig | None = None,
     ):
@@ -29,10 +29,11 @@ class KoKoroConfig:
             error_msg += (
                 "\nYou can download the voices file using the following command:"
             )
-            error_msg += "\nwget https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin"
+            error_msg += "\nwget https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/voices-v1.0.bin"
             raise FileNotFoundError(error_msg)
 
-        if not Path(self.model_path).exists():
+        # A session built from bytes has no model path to check
+        if self.model_path is not None and not Path(self.model_path).exists():
             error_msg = f"Model file not found at {self.model_path}"
             error_msg += "\nYou can download the model file from https://github.com/thewh1teagle/kokoro-onnx/releases"
             raise FileNotFoundError(error_msg)
