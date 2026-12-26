@@ -26,7 +26,7 @@ jobs:
       - name: test
         run: |
           base=https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1
-          curl -fsSL --retry 3 $base/kokoro-v1.0.int8.onnx -o kokoro-v1.0.onnx
+          curl -fsSL --retry 3 $base/kokoro-v1.0.onnx -o kokoro-v1.0.onnx
           curl -fsSL --retry 3 $base/voices-v1.0.bin -o voices-v1.0.bin
           uv run --locked examples/save.py
           uv run --locked examples/with_timestamps.py
