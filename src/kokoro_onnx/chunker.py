@@ -12,12 +12,22 @@ from .config import MAX_PHONEME_LENGTH
 
 SENTENCE_MARKS = ".!?…"
 CLAUSE_MARKS = ",;:"
+# A quote or bracket right after a mark closes the text the mark ends: “Wait.”
+CLOSING_MARKS = '"”)'
+
+
+def _space_after(marks: str) -> re.Pattern[str]:
+    """Spaces that follow one of `marks`, with up to two closing marks between."""
+    mark, closing = f"[{re.escape(marks)}]", f"[{re.escape(CLOSING_MARKS)}]"
+    # Python only looks behind for a fixed width, so each length is spelled out
+    return re.compile("|".join(rf"(?<={mark}{closing * n})\s+" for n in range(3)))
+
 
 # Least to most disruptive place to cut. Punctuation stays with the text
 # before it, which is how the model was trained.
 _BOUNDARIES = (
-    re.compile(rf"(?<=[{re.escape(SENTENCE_MARKS)}])\s+"),
-    re.compile(rf"(?<=[{re.escape(CLAUSE_MARKS)}])\s+"),
+    _space_after(SENTENCE_MARKS),
+    _space_after(CLAUSE_MARKS),
     re.compile(r"\s+"),
 )
 
@@ -87,10 +97,10 @@ def split_phonemes(phonemes: str, max_length: int = MAX_PHONEME_LENGTH) -> list[
 
 
 def pause_after(phonemes: str, sentence: float, clause: float) -> float:
-    """Seconds of silence a batch ending with this text should be followed by."""
-    mark = phonemes.rstrip()[-1:]
-    if mark in SENTENCE_MARKS:
+    """Seconds of silence that should follow this text."""
+    text = phonemes.rstrip().rstrip(CLOSING_MARKS)
+    if text.endswith(tuple(SENTENCE_MARKS)):
         return sentence
-    if mark in CLAUSE_MARKS:
+    if text.endswith(tuple(CLAUSE_MARKS)):
         return clause
     return 0.0

@@ -10,7 +10,7 @@ text asks for, wherever the mark falls.
 import numpy as np
 from numpy.typing import NDArray
 
-from .chunker import CLAUSE_MARKS, SENTENCE_MARKS
+from .chunker import pause_after
 from .sliding import Timing
 
 # A frame this far below the loudest frame counts as part of a pause. Measuring
@@ -21,15 +21,6 @@ _FRAME = 0.01
 # The model usually renders the gap a mark causes just before the mark's own
 # timing ends, sometimes just after, so the pause is looked for on both sides
 _REACH = 0.15
-
-
-def wanted_after(phoneme: str, sentence: float, clause: float) -> float:
-    """How long a pause the text asks for after this phoneme."""
-    if phoneme in SENTENCE_MARKS:
-        return sentence
-    if phoneme in CLAUSE_MARKS:
-        return clause
-    return 0.0
 
 
 def _quiet_frames(audio: NDArray[np.float32], frame: int) -> NDArray[np.bool_]:
@@ -97,7 +88,7 @@ def insert(
     for index, timing in enumerate(timings):
         moved.append(Timing(timing.phoneme, timing.start + shift, timing.end + shift))
 
-        target = wanted_after(timing.phoneme, sentence, clause)
+        target = pause_after(timing.phoneme, sentence, clause)
         if not target or index > last_spoken:
             continue
 
