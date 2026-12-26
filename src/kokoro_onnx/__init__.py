@@ -170,12 +170,14 @@ class Kokoro:
     def get_voice_style(self, name: str) -> NDArray[np.float32]:
         return self.voices[name]
 
-    def _split_phonemes(self, phonemes: str) -> list[str]:
+    def _split_phonemes(
+        self, phonemes: str, max_length: int = MAX_PHONEME_LENGTH
+    ) -> list[str]:
         """
-        Split phonemes into batches of at most MAX_PHONEME_LENGTH.
+        Split phonemes into batches of at most max_length.
         Prefer splitting at punctuation marks, then at word boundaries.
         """
-        return split_phonemes(phonemes, MAX_PHONEME_LENGTH)
+        return split_phonemes(phonemes, max_length)
 
     def _prepare(
         self,
@@ -186,10 +188,16 @@ class Kokoro:
         is_phonemes: bool,
         sentence_pause: float,
         clause_pause: float,
+        max_phoneme_length: int = MAX_PHONEME_LENGTH,
     ) -> tuple[NDArray[np.float32], str, list[tuple[str, float]]]:
         """Resolve the voice style and split the text into batches and pauses."""
         if not 0.5 <= speed <= 2.0:
             raise ValueError(f"Speed should be between 0.5 and 2.0, got {speed}")
+        if not 1 <= max_phoneme_length <= MAX_PHONEME_LENGTH:
+            raise ValueError(
+                f"max_phoneme_length should be between 1 and {MAX_PHONEME_LENGTH}, "
+                f"got {max_phoneme_length}"
+            )
 
         if isinstance(voice, str):
             if voice not in self.voices:
@@ -203,7 +211,7 @@ class Kokoro:
         unknown = sorted({p for p in phonemes if p not in self.tokenizer.vocab})
         if unknown:
             log.warning(f"Skipping symbols outside the model vocabulary: {unknown}")
-        batched_phonemes = self._split_phonemes(phonemes)
+        batched_phonemes = self._split_phonemes(phonemes, max_phoneme_length)
         if not batched_phonemes:
             raise ValueError(f"Nothing to synthesize, {text!r} produced no phonemes")
 
@@ -361,16 +369,42 @@ class Kokoro:
         trim: bool = True,
         sentence_pause: float = 0.25,
         clause_pause: float = 0.1,
+        max_phoneme_length: int = MAX_PHONEME_LENGTH,
     ) -> AsyncGenerator[tuple[NDArray[np.float32], int], None]:
         """
         Stream audio creation asynchronously in the background, yielding chunks as they are processed.
 
+        A lower `max_phoneme_length` makes smaller batches, so the first audio is
+        ready sooner. Prosody does not carry across batches, so very low values
+        sound choppy; 100 to 200 is about a sentence.
+
         Abandoning the generator stops the stream; the batch already running in
         the worker thread finishes, no further batch is started.
         """
-        voice, _, batches = self._prepare(
-            text, voice, speed, lang, is_phonemes, sentence_pause, clause_pause
+        loop = asyncio.get_running_loop()
+        # Phonemizing a long text takes a while, so keep it off the event loop
+        voice, _, batches = await loop.run_in_executor(
+            None,
+            self._prepare,
+            text,
+            voice,
+            speed,
+            lang,
+            is_phonemes,
+            sentence_pause,
+            clause_pause,
+            max_phoneme_length,
         )
+
+        def synthesize_batch(phonemes: str, pause: float) -> NDArray[np.float32]:
+            audio, spoken = self._create_batches(
+                [(phonemes, pause)], voice, speed, trim
+            )
+            # The same pauses inside a batch that create() places
+            audio, _ = insert_pauses(
+                audio, spoken, SAMPLE_RATE, sentence_pause, clause_pause
+            )
+            return audio
 
         # One slot for the batch being played, one for the batch synthesized
         # ahead of it, so the producer cannot run away with the whole text
@@ -380,12 +414,11 @@ class Kokoro:
 
         async def process_batches() -> None:
             """Process phoneme batches in the background."""
-            loop = asyncio.get_running_loop()
             try:
                 for i, (phonemes, pause) in enumerate(batches):
                     # Execute in separate thread since it's blocking operation
-                    audio, _ = await loop.run_in_executor(
-                        None, self._create_batch, phonemes, voice, speed, trim, pause
+                    audio = await loop.run_in_executor(
+                        None, synthesize_batch, phonemes, pause
                     )
                     log.debug(f"Processed chunk {i} of stream")
                     await queue.put((audio, SAMPLE_RATE))
