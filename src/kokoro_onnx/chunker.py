@@ -12,6 +12,9 @@ from .config import MAX_PHONEME_LENGTH
 
 SENTENCE_MARKS = ".!?…"
 CLAUSE_MARKS = ",;:"
+# A quote or bracket closing right after a mark, as in `"Wait."`, belongs to the
+# sentence the mark ends
+CLOSING_MARKS = '"”)'
 
 # Least to most disruptive place to cut. Punctuation stays with the text
 # before it, which is how the model was trained.
@@ -88,7 +91,9 @@ def split_phonemes(phonemes: str, max_length: int = MAX_PHONEME_LENGTH) -> list[
 
 def pause_after(phonemes: str, sentence: float, clause: float) -> float:
     """Seconds of silence a batch ending with this text should be followed by."""
-    mark = phonemes.rstrip()[-1:]
+    mark = phonemes.rstrip().rstrip(CLOSING_MARKS)[-1:]
+    if not mark:
+        return 0.0
     if mark in SENTENCE_MARKS:
         return sentence
     if mark in CLAUSE_MARKS:
