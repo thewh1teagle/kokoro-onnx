@@ -33,3 +33,16 @@ def test_marks_after_the_last_spoken_phoneme_add_no_pause(marks):
 
     assert len(padded) == len(audio)
     assert moved == timings
+
+
+@pytest.mark.parametrize("marks", [".", "?!", "...", "!!!", ',"'])
+def test_marks_sharing_a_gap_pad_it_once(marks):
+    audio = speech_with_gap(0.4, 0.5)
+    timings = [Timing("a", 0.0, 0.4)]
+    timings += [Timing(m, 0.4 + i / 50, 0.42 + i / 50) for i, m in enumerate(marks)]
+    timings.append(Timing("b", 0.5, 1.0))
+
+    padded, moved = insert(audio, timings, SAMPLE_RATE, 0.5, 0.5)
+
+    assert len(padded) == len(audio) + int(0.4 * SAMPLE_RATE)
+    assert moved[-1].start == pytest.approx(0.9)
