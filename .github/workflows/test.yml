@@ -11,7 +11,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - platform: "macos-14" # for Arm based macs (M1 and above).
+          - platform: "macos-15" # for Arm based macs (M1 and above).
           - platform: "macos-15-intel" # for Intel based macs.
           - platform: "ubuntu-22.04" # Ubuntu 22.04 x86_64
           - platform: "ubuntu-22.04-arm" # Linux ARM

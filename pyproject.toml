@@ -41,9 +41,9 @@ dev = [
 ]
 
 [tool.uv]
-# Later releases have no wheels for Python 3.10
+# Later releases have no wheels for Python 3.10 or Intel Macs
 constraint-dependencies = [
-    "onnxruntime<1.24; python_version < '3.11'",
+    "onnxruntime<1.24; python_version < '3.11' or (sys_platform == 'darwin' and platform_machine == 'x86_64')",
     "onnxruntime-gpu<1.24; python_version < '3.11'",
 ]
 
