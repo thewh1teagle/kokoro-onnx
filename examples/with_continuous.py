@@ -7,9 +7,8 @@ model exported with a duration output, see scripts/export.py
 
 pip install -U kokoro-onnx soundfile
 
-wget https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/kokoro-v1.1-zh.onnx
-wget https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/voices-v1.1-zh.bin
-wget https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh/raw/main/config.json
+wget https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/kokoro-v1.0.onnx
+wget https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/voices-v1.0.bin
 python examples/with_continuous.py
 """
 
@@ -24,9 +23,9 @@ finally broke, he climbed the stairs with a lamp in one hand and the book in
 the other, and he did not come back down until morning.
 """
 
-kokoro = Kokoro("kokoro-v1.1-zh.onnx", "voices-v1.1-zh.bin", vocab_config="config.json")
+kokoro = Kokoro("kokoro-v1.0.onnx", "voices-v1.0.bin")
 samples, sample_rate = kokoro.create(
-    text, voice="af_maple", lang="en-us", continuous=True
+    text, voice="af_heart", lang="en-us", continuous=True
 )
 sf.write("audio.wav", samples, sample_rate)
 print("Created audio.wav")

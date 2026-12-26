@@ -18,13 +18,11 @@ For other languages read https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOI
 """
 
 import soundfile as sf
-from misaki import espeak
 from misaki.espeak import EspeakG2P
 
 from kokoro_onnx import Kokoro
 
-# Misaki G2P with espeak-ng fallback
-fallback = espeak.EspeakFallback(british=False)
+# Misaki G2P, based on espeak-ng
 g2p = EspeakG2P(language="es")
 
 # Kokoro
@@ -35,7 +33,7 @@ text = "No cuentes los días, haz que los días cuenten."
 phonemes, _ = g2p(text)
 
 # Create
-samples, sample_rate = kokoro.create(phonemes, "im_nicola", is_phonemes=True)
+samples, sample_rate = kokoro.create(phonemes, "ef_dora", is_phonemes=True)
 
 # Save
 sf.write("audio.wav", samples, sample_rate)
