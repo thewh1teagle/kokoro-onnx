@@ -11,9 +11,8 @@ Usage:
     uv run -m unidic download
 3.
     Download these files
-    https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/kokoro-v1.1-zh.onnx
-    https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/voices-v1.1-zh.bin
-    https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh/raw/main/config.json
+    https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/kokoro-v1.0.onnx
+    https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/voices-v1.0.bin
 4. Run
     uv run main.py
 """
@@ -23,12 +22,12 @@ from misaki import ja
 
 from kokoro_onnx import Kokoro
 
-# Misaki G2P with espeak-ng fallback
+# Misaki G2P for Japanese
 g2p = ja.JAG2P()
 
 text = "「人生を夢見るな。夢を生きろ。」"
 voice = "jf_alpha"
-kokoro = Kokoro("kokoro-v1.0.onnx", "voices-v1.0.bin", vocab_config="config.json")
+kokoro = Kokoro("kokoro-v1.0.onnx", "voices-v1.0.bin")
 phonemes, _ = g2p(text)
 samples, sample_rate = kokoro.create(phonemes, voice=voice, speed=1.0, is_phonemes=True)
 sf.write("audio.wav", samples, sample_rate)
