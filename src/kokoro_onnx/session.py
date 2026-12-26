@@ -32,6 +32,14 @@ _ACCELERATED_DISTRIBUTIONS = (
 )
 
 
+# Listed first by onnxruntime-gpu, but it cannot infer the shapes of this model
+# and fails to load it. ONNX_PROVIDER still selects it.
+_UNSUPPORTED_PROVIDERS = {"TensorrtExecutionProvider"}
+
+# Present in the plain onnxruntime build, so they do not indicate acceleration
+_PLAIN_PROVIDERS = {"CPUExecutionProvider", "AzureExecutionProvider"}
+
+
 def _installed(distribution: str) -> bool:
     try:
         importlib.metadata.distribution(distribution)
@@ -61,7 +69,17 @@ def resolve_providers() -> list[str]:
     accelerated = [d for d in _ACCELERATED_DISTRIBUTIONS if _installed(d)]
     if accelerated:
         log.debug(f"Accelerated onnxruntime found: {accelerated}")
-        return available
+        if set(available) <= _PLAIN_PROVIDERS:
+            # Both distributions write to the same `onnxruntime` folder, and the
+            # one installed last wins
+            log.warning(
+                f"{accelerated[0]} is installed but only {available} are available, "
+                f"so the model runs on CPU. The plain onnxruntime package has "
+                f"probably replaced it. To fix it run:\n"
+                f"\tpip uninstall -y onnxruntime {accelerated[0]}\n"
+                f"\tpip install {accelerated[0]}"
+            )
+        return [p for p in available if p not in _UNSUPPORTED_PROVIDERS]
 
     return ["CPUExecutionProvider"]
 

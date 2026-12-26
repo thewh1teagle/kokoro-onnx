@@ -35,6 +35,8 @@ async def main():
         voice="af_nicole",
         speed=1.0,
         lang="en-us",
+        # Smaller batches start playing sooner, at some cost in prosody
+        max_phoneme_length=200,
     )
 
     count = 0
