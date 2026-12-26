@@ -31,7 +31,7 @@ class Kokoro:
     ):
         # Show useful information for bug reports
         log.debug(
-            f"koko-onnx version {importlib.metadata.version('kokoro-onnx')} on {platform.platform()} {platform.version()}"
+            f"kokoro-onnx version {importlib.metadata.version('kokoro-onnx')} on {platform.platform()} {platform.version()}"
         )
         self._setup(
             session=create_session(model_path),
@@ -62,7 +62,7 @@ class Kokoro:
     def _setup(
         self,
         session: rt.InferenceSession,
-        model_path: str,
+        model_path: str | None,
         voices_path: str,
         espeak_config: EspeakConfig | None,
         vocab_config: dict | str | None,
@@ -139,11 +139,19 @@ class Kokoro:
 
         audio_duration = len(audio) / SAMPLE_RATE
         create_duration = time.time() - start_t
-        rtf = create_duration / audio_duration
+        rtf = create_duration / audio_duration if audio_duration else 0.0
         log.debug(
-            f"Created audio in length of {audio_duration:.2f}s for {len(tokens)} phonemes in {create_duration:.2f}s (RTF: {rtf:.2f}"
+            f"Created audio in length of {audio_duration:.2f}s for {len(tokens)} phonemes in {create_duration:.2f}s (RTF: {rtf:.2f})"
         )
         return audio, duration
+
+    def _tokenize(
+        self, phonemes: str, limit: int | None = MAX_PHONEME_LENGTH
+    ) -> list[int]:
+        tokens = self.tokenizer.tokenize(phonemes, limit)
+        if not tokens:
+            raise ValueError(f"No phonemes of {phonemes!r} are in the model vocabulary")
+        return tokens
 
     def _style_for(
         self, voice: NDArray[np.float32], length: int
@@ -155,9 +163,7 @@ class Kokoro:
         self, phonemes: str, voice: NDArray[np.float32], speed: float
     ) -> tuple[NDArray[np.float32], int]:
         log.debug(f"Phonemes: {phonemes}")
-        tokens = self.tokenizer.tokenize(phonemes)
-        if not tokens:
-            raise ValueError(f"No phonemes of {phonemes!r} are in the model vocabulary")
+        tokens = self._tokenize(phonemes)
         audio, _ = self._infer(tokens, self._style_for(voice, len(tokens)), speed)
         return audio, SAMPLE_RATE
 
@@ -194,6 +200,9 @@ class Kokoro:
         # Newlines are not in the vocabulary, so without this the lines of a
         # text run together with no gap for the model to pause on
         phonemes = " ".join(phonemes.split())
+        unknown = sorted({p for p in phonemes if p not in self.tokenizer.vocab})
+        if unknown:
+            log.warning(f"Skipping symbols outside the model vocabulary: {unknown}")
         batched_phonemes = self._split_phonemes(phonemes)
         if not batched_phonemes:
             raise ValueError(f"Nothing to synthesize, {text!r} produced no phonemes")
@@ -218,10 +227,7 @@ class Kokoro:
         pause: float = 0.0,
     ) -> tuple[NDArray[np.float32], NDArray[np.int64] | None]:
         """Synthesize one batch, trimming silence and pausing after when trimming."""
-        tokens = self.tokenizer.tokenize(phonemes)
-        if not tokens:
-            raise ValueError(f"No phonemes of {phonemes!r} are in the model vocabulary")
-
+        tokens = self._tokenize(phonemes)
         audio, duration = self._infer(
             tokens, self._style_for(voice, len(tokens)), speed
         )
@@ -334,7 +340,7 @@ class Kokoro:
                 "export one with scripts/export.py"
             )
 
-        tokens = self.tokenizer.tokenize(phonemes, limit=None)
+        tokens = self._tokenize(phonemes, limit=None)
         style = self._style_for(voice, len(tokens))
         audio, edges = synthesize(
             lambda window: self._infer(window, style, speed),
