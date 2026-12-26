@@ -12,11 +12,12 @@ Before contributing, **please open a [new issue](https://github.com/thewh1teagle
 
 We strongly recommend using [uv](https://docs.astral.sh/uv/getting-started/installation) for development, along with the Visual Studio Code extension suggested in the repository's recommendations.
 
-Before submitting a pull request, please ensure your code meets the project's formatting and linting standards by running:
+Before submitting a pull request, please format and lint your code and run the tests:
 
 ```console
 uv run ruff format
 uv run ruff check
+uv run pytest
 ```
 
 If you want to use ruff for quick [safety fixes](https://docs.astral.sh/ruff/linter/#fix-safety),

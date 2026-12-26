@@ -33,7 +33,12 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [dependency-groups]
-dev = ["ruff>=0.16.3", "sounddevice>=0.5.1", "soundfile>=0.13.0"]
+dev = [
+    "pytest>=9.0.2",
+    "ruff>=0.16.3",
+    "sounddevice>=0.5.1",
+    "soundfile>=0.13.0",
+]
 
 [tool.ruff]
 required-version = ">=0.16.0"
