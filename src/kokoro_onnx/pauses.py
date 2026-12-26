@@ -86,6 +86,9 @@ def insert(
     parts: list[NDArray[np.float32]] = []
     moved: list[Timing] = []
     cut, shift = 0, 0.0
+    # Marks written together, like "?!" or "...", share one gap. It is topped up
+    # to the longest pause any of them asks for, not once per mark
+    gap, added = -1, 0.0
     # Marks after the last spoken phoneme have nothing left to pause before
     last_spoken = max(
         (i for i, timing in enumerate(timings) if timing.phoneme.isalpha()), default=-1
@@ -100,7 +103,9 @@ def insert(
 
         at = int(timing.end * sample_rate) // frame
         start, length = _run_around(quiet, at, reach)
-        missing = target - length * _FRAME
+        if start != gap:
+            gap, added = start, 0.0
+        missing = target - length * _FRAME - added
 
         # Splice inside the silence the model left. Cutting into sound to force
         # a gap is audible, and a mark the model ran straight through is a mark
@@ -115,6 +120,7 @@ def insert(
         ]
         cut = middle
         shift += missing
+        added += missing
 
     if not parts:
         return audio, timings

@@ -30,13 +30,12 @@ config = {
         "api_url": "https://huggingface.co/api/models/hexgrad/Kokoro-82M-v1.1-zh/tree/main/voices",
         "npz_path": "voices-v1.1-zh.bin",
     },
-    # "Kokoro-82M": {
-    #     "voice_url": "https://huggingface.co/hexgrad/Kokoro-82M/resolve/main/voices/{name}.pt",
-    #     "api_url": "https://huggingface.co/api/models/hexgrad/Kokoro-82M/tree/main/voices",
-    #     "npz_path": "voices-v1.0.bin",
-    # },
+    "Kokoro-82M": {
+        "voice_url": "https://huggingface.co/hexgrad/Kokoro-82M/resolve/main/voices/{name}.pt",
+        "api_url": "https://huggingface.co/api/models/hexgrad/Kokoro-82M/tree/main/voices",
+        "npz_path": "voices-v1.0.bin",
+    },
 }
-# Extract voice names
 
 
 def get_voice_names(api_url):
@@ -53,10 +52,7 @@ def download_config():
     )
     resp.raise_for_status()
     content = resp.content
-    with open(
-        Path(__file__).parent / "../src/kokoro_onnx/config.json", "wb", encoding="utf-8"
-    ) as fp:
-        fp.write(content)
+    (Path(__file__).parent / "../src/kokoro_onnx/config.json").write_bytes(content)
 
 
 def download_voices(voice_url: str, names: list[str], npz_path: str):
@@ -75,11 +71,11 @@ def download_voices(voice_url: str, names: list[str], npz_path: str):
         voices[name] = data
 
     # Save all voices to a single .npz file
-    with open(npz_path, "wb", encoding="utf-8") as f:
+    with open(npz_path, "wb") as f:
         np.savez(f, **voices)
 
-        mb_size = os.path.getsize(npz_path) // 1000 // 1000
-        print(f"Created {npz_path} ({mb_size}MB)")
+    mb_size = os.path.getsize(npz_path) // 1000 // 1000
+    print(f"Created {npz_path} ({mb_size}MB)")
 
 
 def main():
@@ -92,7 +88,8 @@ def main():
         )
         voice_names = get_voice_names(api_url)
         download_voices(voice_url, voice_names, npz_path)
-        download_config()
+    download_config()
 
 
-main()
+if __name__ == "__main__":
+    main()

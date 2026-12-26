@@ -2,26 +2,24 @@ name: fetch voices
 
 on:
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Release to upload the voices to
+        required: true
+        default: model-files-v1.1
 
 jobs:
   fetch-voices:
     permissions:
       contents: write
-    strategy:
-      fail-fast: false
-
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install the latest version of uv
-        uses: astral-sh/setup-uv@v5
-
+      - uses: astral-sh/setup-uv@v5
       - name: fetch voices
         run: |
           uv run scripts/fetch_voices.py
-          latestTag=$(gh release list --json isPrerelease,tagName --jq 'map(select(.isPrerelease)) | first | .tagName')
-          gh release upload $latestTag voices-v1.0.bin --clobber
+          gh release upload "$TAG" voices-v1.0.bin voices-v1.1-zh.bin --clobber
         env:
           GH_TOKEN: ${{ github.token }}
-
-        shell: bash
+          TAG: ${{ inputs.tag }}

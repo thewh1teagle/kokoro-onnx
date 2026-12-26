@@ -6,12 +6,10 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
-      - name: Test
+      - run: uv run --locked pytest
+      - run: uv build
+      - run: uv publish
         env:
           UV_PUBLISH_TOKEN: ${{ secrets.PYPI_TOKEN }}
-        run: |
-          uv sync
-          uv build
-          uv publish

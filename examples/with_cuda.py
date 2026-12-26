@@ -1,22 +1,21 @@
 """
 Note:
-    On Linux you need to run this as well: apt-get install portaudio19-dev
-    gpu version is sufficient only for Linux and Windows. macOS works with GPU by default.
-    You can see the used execution provider by enable debug log. see with_log.py
-    The script tested on CUDA 12.1 with CUDNN 9.1.0 on RTX4060 TI
-    You might need to install the current CUDA version along with the CUDNN version (12.1, 9.1.0)
-    See https://developer.nvidia.com/cuda-12-1-0-download-archive and https://developer.nvidia.com/cudnn-9-1-0-download-archive
+    The gpu version is for Linux and Windows on x86_64.
+    You can see the used execution provider by enabling debug log, see with_log.py
+    CUDA and cuDNN must match the onnxruntime-gpu version, see
+    https://onnxruntime.ai/docs/execution-providers/CUDA-ExecutionProvider.html#requirements
 
 Setup:
     pip install -U kokoro-onnx[gpu] soundfile
+    # kokoro-onnx also installs the CPU build, which replaces the GPU one.
+    # Remove both and install only the GPU build:
+    pip uninstall -y onnxruntime onnxruntime-gpu
+    pip install onnxruntime-gpu
     wget https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/kokoro-v1.0.onnx
     wget https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/voices-v1.0.bin
 
 Run with Python:
     python examples/with_cuda.py
-
-Run with uv (if you cloned the repo):
-    uv run --extra gpu ./examples/with_cuda.py
 """
 
 import onnxruntime as ort
@@ -24,9 +23,9 @@ import soundfile as sf
 
 from kokoro_onnx import Kokoro
 
-privders = ort.get_available_providers()
-print("Available providers:", privders)  # Make sure CUDAExecutionProvider is listed
-print(f"Is CUDA available: {'CUDAExecutionProvider' in privders}")
+providers = ort.get_available_providers()
+print("Available providers:", providers)  # Make sure CUDAExecutionProvider is listed
+print(f"Is CUDA available: {'CUDAExecutionProvider' in providers}")
 
 kokoro = Kokoro("kokoro-v1.0.onnx", "voices-v1.0.bin")
 samples, sample_rate = kokoro.create(

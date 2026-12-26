@@ -5,60 +5,71 @@ import platform
 import sys
 import threading
 
-import espeakng_loader
 import phonemizer
 from phonemizer.backend.espeak.wrapper import EspeakWrapper
 
 from .config import DEFAULT_VOCAB, MAX_PHONEME_LENGTH, EspeakConfig
 from .log import log
 
+try:
+    import espeakng_loader
+except ImportError:  # packaged without it, to use the system's espeak-ng
+    espeakng_loader = None
+
 # espeak-ng holds process-global state, so concurrent phonemization returns
 # corrupted phonemes. Inference stays outside this lock and runs concurrently.
 _espeak_lock = threading.Lock()
 
 
-class Tokenizer:
-    def __init__(self, espeak_config: EspeakConfig | None = None, vocab: dict = None):
-        self.vocab = vocab or DEFAULT_VOCAB
+def _resolve_espeak(config: EspeakConfig) -> tuple[str, str | None]:
+    """Find an espeak-ng library that loads, and the data directory it needs.
 
-        if not espeak_config:
-            espeak_config = EspeakConfig()
-        if not espeak_config.data_path:
-            espeak_config.data_path = espeakng_loader.get_data_path()
-        if not espeak_config.lib_path:
-            espeak_config.lib_path = espeakng_loader.get_library_path()
+    PHONEMIZER_ESPEAK_LIBRARY wins, then the config, then the bundled library,
+    and the one installed on the system is the last resort.
+    """
+    lib_path = os.getenv("PHONEMIZER_ESPEAK_LIBRARY") or config.lib_path
+    data_path = config.data_path
+    if espeakng_loader:
+        lib_path = lib_path or espeakng_loader.get_library_path()
+        data_path = data_path or espeakng_loader.get_data_path()
 
-        # Check if PHONEMIZER_ESPEAK_LIBRARY was set
-        if os.getenv("PHONEMIZER_ESPEAK_LIBRARY"):
-            espeak_config.lib_path = os.getenv("PHONEMIZER_ESPEAK_LIBRARY")
-
-        # Check that the espeak-ng library can be loaded
+    if lib_path:
         try:
-            ctypes.cdll.LoadLibrary(espeak_config.lib_path)
-        except Exception as e:
-            log.error(f"Failed to load espeak shared library: {e}")
+            ctypes.cdll.LoadLibrary(str(lib_path))
+            return str(lib_path), data_path
+        except OSError as error:
+            log.error(f"Failed to load espeak shared library: {error}")
             log.warning("Falling back to system wide espeak-ng library")
 
-            # Fallback system wide load
-            error_info = (
-                "Failed to load espeak-ng from fallback. Please install espeak-ng system wide.\n"
-                "\tSee https://github.com/espeak-ng/espeak-ng/blob/master/docs/guide.md\n"
-                "\tNote: you can specify shared library path using PHONEMIZER_ESPEAK_LIBRARY environment variable.\n"
-                f"Environment:\n\t{platform.platform()} ({platform.release()}) | {sys.version}"
-            )
-            espeak_config.lib_path = ctypes.util.find_library(
-                "espeak-ng"
-            ) or ctypes.util.find_library("espeak")
-            if not espeak_config.lib_path:
-                raise RuntimeError(error_info)
-            try:
-                ctypes.cdll.LoadLibrary(espeak_config.lib_path)
-            except Exception as e:
-                raise RuntimeError(f"{e}: {error_info}")
+    error_info = (
+        "Failed to load espeak-ng from fallback. Please install espeak-ng system wide.\n"
+        "\tSee https://github.com/espeak-ng/espeak-ng/blob/master/docs/guide.md\n"
+        "\tNote: you can specify shared library path using PHONEMIZER_ESPEAK_LIBRARY environment variable.\n"
+        f"Environment:\n\t{platform.platform()} ({platform.release()}) | {sys.version}"
+    )
+    lib_path = ctypes.util.find_library("espeak-ng") or ctypes.util.find_library(
+        "espeak"
+    )
+    if not lib_path:
+        raise RuntimeError(error_info)
+    try:
+        ctypes.cdll.LoadLibrary(lib_path)
+    except OSError as error:
+        raise RuntimeError(f"{error}: {error_info}") from error
+    # The bundled data belongs to the bundled library, the system one has its own
+    return lib_path, config.data_path
 
+
+class Tokenizer:
+    def __init__(
+        self, espeak_config: EspeakConfig | None = None, vocab: dict | None = None
+    ):
+        self.vocab = vocab or DEFAULT_VOCAB
+
+        lib_path, data_path = _resolve_espeak(espeak_config or EspeakConfig())
         with _espeak_lock:
-            EspeakWrapper.set_data_path(espeak_config.data_path)
-            EspeakWrapper.set_library(espeak_config.lib_path)
+            EspeakWrapper.set_data_path(data_path)
+            EspeakWrapper.set_library(lib_path)
 
     @staticmethod
     def normalize_text(text) -> str:
@@ -76,7 +87,9 @@ class Tokenizer:
 
     def phonemize(self, text, lang="en-us", norm=True) -> str:
         """
-        lang can be 'en-us' or 'en-gb'
+        Convert text to phonemes with espeak-ng.
+
+        lang is an espeak-ng language code, such as 'en-us', 'en-gb' or 'fr-fr'.
         """
         if norm:
             text = Tokenizer.normalize_text(text)
