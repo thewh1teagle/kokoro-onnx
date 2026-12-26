@@ -21,9 +21,6 @@ TTS with onnx runtime based on [Kokoro-TTS](https://huggingface.co/spaces/hexgra
 - Fast performance near real-time on macOS M1
 - Offer multiple voices
 - Lightweight: ~300MB (quantized: ~110MB)
-- Streaming, with a configurable batch size for low latency
-- Timestamps for every phoneme
-- Continuous prosody over long texts
 
 ## Setup
 
@@ -73,18 +70,6 @@ See the latest voices and languages in [Kokoro-82M/VOICES.md](https://huggingfac
 
 Note: It's recommend to use misaki g2p package from v1.0, see [examples](examples)
 
-## GPU
-
-`kokoro-onnx[gpu]` installs `onnxruntime-gpu` next to the CPU build, and the two overwrite each other. Keep only the GPU build:
-
-```console
-pip install -U "kokoro-onnx[gpu]"
-pip uninstall -y onnxruntime onnxruntime-gpu
-pip install onnxruntime-gpu
-```
-
-See [`examples/with_cuda.py`](examples/with_cuda.py). To choose an execution provider yourself, set `ONNX_PROVIDER`.
-
 ## Contribute
 
 See [CONTRIBUTE.md](CONTRIBUTE.md)
@@ -92,5 +77,5 @@ See [CONTRIBUTE.md](CONTRIBUTE.md)
 ## License
 
 - kokoro-onnx: MIT
-- kokoro model and voices: Apache 2.0, published by [hexgrad/Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M). `voices-v1.0.bin` is a repackaging of the voices in that repository. See the model card for the terms and the training data
-- [phonemizer](https://github.com/bootphon/phonemizer) and [espeak-ng](https://github.com/espeak-ng/espeak-ng), installed as dependencies to convert text to phonemes: GPL 3.0. Check it if you redistribute them with your app
+- kokoro model and voices: Apache 2.0
+- espeak-ng and phonemizer (dependencies): GPL 3.0
