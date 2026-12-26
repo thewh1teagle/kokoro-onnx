@@ -1,6 +1,6 @@
-# This Action uses minimal steps to run in ~5 seconds to rapidly:
-# look for typos in the codebase using codespell, and
-# lint Python code using ruff and provide intuitive GitHub Annotations to contributors.
+# This Action uses minimal steps to rapidly:
+# lint Python code using ruff and provide intuitive GitHub Annotations to contributors, and
+# run the unit tests, which need no model files.
 name: ci
 on:
   push:
@@ -15,3 +15,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/ruff-action@v3
       - run: ruff format --diff
+  pytest:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv run --locked --python ${{ matrix.python-version }} pytest
