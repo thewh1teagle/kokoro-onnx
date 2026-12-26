@@ -13,8 +13,6 @@
 
 TTS with onnx runtime based on [Kokoro-TTS](https://huggingface.co/spaces/hexgrad/Kokoro-TTS)
 
-🚀 Version 1.0 models are out now! 🎉
-
 <https://github.com/user-attachments/assets/00ca06e8-bbbd-4e08-bfb7-23c0acb10ef9>
 
 ## Features
@@ -22,7 +20,7 @@ TTS with onnx runtime based on [Kokoro-TTS](https://huggingface.co/spaces/hexgra
 - Supports multiple languages
 - Fast performance near real-time on macOS M1
 - Offer multiple voices
-- Lightweight: ~300MB (quantized: ~80MB)
+- Lightweight: ~300MB (quantized: ~110MB)
 
 ## Setup
 
@@ -79,4 +77,5 @@ See [CONTRIBUTE.md](CONTRIBUTE.md)
 ## License
 
 - kokoro-onnx: MIT
-- kokoro model: Apache 2.0
+- kokoro model and voices: Apache 2.0
+- espeak-ng and phonemizer (dependencies): GPL 3.0
