@@ -134,6 +134,13 @@ def synthesize(
 
     audio, starts = _join(pieces, int(crossfade * sample_rate))
     offsets = [span[:-1] + base for span, base in zip(spans, starts)]
+    for i in range(1, len(spans)):
+        # Split the actual overlap, leaving each adjacent phoneme at least a sample.
+        previous_end = starts[i - 1] + spans[i - 1][-1]
+        midpoint = (previous_end + starts[i]) // 2
+        earliest = offsets[i - 1][-1] + 1
+        latest = starts[i] + spans[i][1] - 1
+        offsets[i][0] = min(max(midpoint, earliest), latest)
     return audio, np.concatenate([*offsets, [len(audio)]])
 
 
