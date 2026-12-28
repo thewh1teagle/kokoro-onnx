@@ -30,8 +30,10 @@ def _resolve_espeak(config: EspeakConfig) -> tuple[str, str | None]:
     lib_path = os.getenv("PHONEMIZER_ESPEAK_LIBRARY") or config.lib_path
     data_path = config.data_path
     if espeakng_loader:
-        lib_path = lib_path or espeakng_loader.get_library_path()
-        data_path = data_path or espeakng_loader.get_data_path()
+        bundled = espeakng_loader.get_library_path()
+        lib_path = lib_path or bundled
+        if str(lib_path) == str(bundled):
+            data_path = data_path or espeakng_loader.get_data_path()
 
     if lib_path:
         try:
