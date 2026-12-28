@@ -21,6 +21,8 @@ _FRAME = 0.01
 # The model usually renders the gap a mark causes just before the mark's own
 # timing ends, sometimes just after, so the pause is looked for on both sides
 _REACH = 0.15
+# After sounds like "n", the next onset can precede the actual gap by 50 ms.
+_ONSET_SLACK = 0.05
 
 
 def _quiet_frames(audio: NDArray[np.float32], frame: int) -> NDArray[np.bool_]:
@@ -30,20 +32,18 @@ def _quiet_frames(audio: NDArray[np.float32], frame: int) -> NDArray[np.bool_]:
     return loudness <= float(loudness.max()) * 10 ** (_QUIET_DB / 20)
 
 
-def _run_around(quiet: NDArray[np.bool_], at: int, reach: int) -> tuple[int, int]:
-    """The quiet run touching frame `at`, as (start, length).
-
-    Only the run the mark itself sits in counts. Taking the longest run nearby
-    instead lands the pause in the gap before the mark, lengthening the wrong
-    silence and leaving the one the reader hears untouched.
-    """
+def _run_around(
+    quiet: NDArray[np.bool_], at: int, reach: int, previous: int, stop: int
+) -> tuple[int, int]:
+    """Find the nearest quiet frame in bounds, then measure its entire run."""
+    # Allow one frame of rounding at the previous onset.
+    first = max(0, at - reach, previous - 1)
+    stop = min(len(quiet), at + reach + 1, stop)
     inside = next(
         (
             index
-            for index in sorted(
-                range(at - reach, at + reach + 1), key=lambda i: abs(i - at)
-            )
-            if 0 <= index < len(quiet) and quiet[index]
+            for index in sorted(range(first, stop), key=lambda i: abs(i - at))
+            if quiet[index]
         ),
         None,
     )
@@ -73,6 +73,7 @@ def insert(
     frame = max(1, int(_FRAME * sample_rate))
     quiet = _quiet_frames(audio, frame)
     reach = int(_REACH / _FRAME)
+    slack = int(_ONSET_SLACK / _FRAME)
 
     parts: list[NDArray[np.float32]] = []
     moved: list[Timing] = []
@@ -80,20 +81,28 @@ def insert(
     # Marks written together, like "?!" or "...", share one gap. It is topped up
     # to the longest pause any of them asks for, not once per mark
     gap, added = -1, 0.0
-    # Marks after the last spoken phoneme have nothing left to pause before
-    last_spoken = max(
-        (i for i, timing in enumerate(timings) if timing.phoneme.isalpha()), default=-1
-    )
+    spoken = (t for t in timings if t.phoneme.isalpha())
+    previous, following = 0, next(spoken, None)
 
-    for index, timing in enumerate(timings):
+    for timing in timings:
         moved.append(Timing(timing.phoneme, timing.start + shift, timing.end + shift))
 
+        if following is None:
+            continue
+        if timing.phoneme.isalpha():
+            previous = int(timing.start * sample_rate) // frame
+            following = next(spoken, None)
+            continue
+
         target = pause_after(timing.phoneme, sentence, clause)
-        if not target or index > last_spoken:
+        if not target:
             continue
 
         at = int(timing.end * sample_rate) // frame
-        start, length = _run_around(quiet, at, reach)
+        # Don't mistake a closure later in the next word for a pause.
+        onset = int(following.start * sample_rate) // frame
+        stop = min(int(following.end * sample_rate) // frame, onset + slack + 1)
+        start, length = _run_around(quiet, at, reach, previous, stop)
         if start != gap:
             gap, added = start, 0.0
         missing = target - length * _FRAME - added
