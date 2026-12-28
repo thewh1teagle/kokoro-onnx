@@ -68,3 +68,11 @@ def test_stream_raises_inference_errors(make_kokoro):
     kokoro.sess.run = fail
     with pytest.raises(RuntimeError, match="inference failed"):
         collect(kokoro, "Hello")
+
+
+def test_create_skips_unknown_symbol_beyond_model_limit(make_kokoro):
+    kokoro = make_kokoro()
+    sentence = "a" * 509 + "."
+    audio, _ = kokoro.create(sentence + " 🎉", "af_test", is_phonemes=True)
+    assert len(audio)
+    assert len(kokoro.sess.feeds) == 1

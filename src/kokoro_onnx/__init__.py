@@ -211,6 +211,7 @@ class Kokoro:
         unknown = sorted({p for p in phonemes if p not in self.tokenizer.vocab})
         if unknown:
             log.warning(f"Skipping symbols outside the model vocabulary: {unknown}")
+            phonemes = " ".join(self.tokenizer.known(phonemes).split())
         batched_phonemes = self._split_phonemes(phonemes, max_phoneme_length)
         if not batched_phonemes:
             raise ValueError(f"Nothing to synthesize, {text!r} produced no phonemes")

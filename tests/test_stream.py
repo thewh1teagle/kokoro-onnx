@@ -35,3 +35,13 @@ def test_smaller_batches_shorten_the_first_chunk(make_kokoro):
 def test_batch_size_is_validated(make_kokoro, length):
     with pytest.raises(ValueError, match="max_phoneme_length"):
         collect(make_kokoro(), "Hello", max_phoneme_length=length)
+
+
+def test_stream_skips_unknown_symbol_after_full_sentence(make_kokoro):
+    kokoro = make_kokoro()
+    sentence = "hɛloʊ."
+    chunks = collect(
+        kokoro, sentence + " 🎉", is_phonemes=True, max_phoneme_length=len(sentence)
+    )
+    assert len(chunks) == 1
+    assert len(chunks[0])
