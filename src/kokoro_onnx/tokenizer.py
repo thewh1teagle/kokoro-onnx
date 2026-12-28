@@ -96,7 +96,11 @@ class Tokenizer:
 
         with _espeak_lock:
             phonemes = phonemizer.phonemize(
-                text, lang, preserve_punctuation=True, with_stress=True
+                text,
+                lang,
+                preserve_punctuation=True,
+                with_stress=True,
+                language_switch="remove-flags",
             )
         phonemes = "".join(filter(lambda p: p in self.vocab, phonemes))
         return phonemes.strip()

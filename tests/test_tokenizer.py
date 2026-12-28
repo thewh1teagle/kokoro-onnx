@@ -12,6 +12,13 @@ def test_line_breaks_separate_words():
     assert phonemize("Hello world\nsecond line") == phonemize("Hello world second line")
 
 
+def test_language_switch_flags_are_removed():
+    phonemes = Tokenizer().phonemize("Le week-end.", "fr-fr")
+    assert "(en)" not in phonemes
+    assert "(fr)" not in phonemes
+    assert "kˈɛnd" in phonemes
+
+
 def test_concurrent_calls_agree():
     phonemize = Tokenizer().phonemize
     texts = [f"This is sentence number {i}." for i in range(8)] * 4
