@@ -98,5 +98,8 @@ class Tokenizer:
             phonemes = phonemizer.phonemize(
                 text, lang, preserve_punctuation=True, with_stress=True
             )
+        # espeak-ng returns one line per line of text. A line break is not in the
+        # vocabulary, so dropping it would join a mark to the next word
+        phonemes = " ".join(phonemes.split())
         phonemes = "".join(filter(lambda p: p in self.vocab, phonemes))
         return phonemes.strip()

@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 
 from kokoro_onnx import tokenizer
+from kokoro_onnx.chunker import split_phonemes
 from kokoro_onnx.config import EspeakConfig
 from kokoro_onnx.tokenizer import Tokenizer
 
@@ -10,6 +11,21 @@ from kokoro_onnx.tokenizer import Tokenizer
 def test_line_breaks_separate_words():
     phonemize = Tokenizer().phonemize
     assert phonemize("Hello world\nsecond line") == phonemize("Hello world second line")
+
+
+@pytest.mark.parametrize("mark", [".", "!", "?", "...", ",", ":", '."'])
+@pytest.mark.parametrize("line_break", ["\n", "\n\n", "\r\n"])
+def test_a_line_break_after_a_mark_separates_words(mark, line_break):
+    phonemize = Tokenizer().phonemize
+    lines = f"Hello{mark}{line_break}World"
+    assert phonemize(lines) == phonemize(f"Hello{mark} World")
+
+
+def test_long_text_on_separate_lines_is_cut_between_sentences():
+    phonemes = Tokenizer().phonemize("\n".join(["This is a short sentence."] * 40))
+    batches = split_phonemes(phonemes)
+    assert len(batches) > 1
+    assert all(batch.endswith(".") for batch in batches)
 
 
 def test_concurrent_calls_agree():
