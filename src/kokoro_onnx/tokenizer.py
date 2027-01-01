@@ -2,6 +2,7 @@ import ctypes
 import ctypes.util
 import os
 import platform
+import re
 import sys
 import threading
 
@@ -71,9 +72,39 @@ class Tokenizer:
             EspeakWrapper.set_data_path(data_path)
             EspeakWrapper.set_library(lib_path)
 
+    # espeak-ng reads "$260 million" as "dollar two hundred sixty million",
+    # putting the currency before the amount. Spell the amount out in words
+    # order instead: "260 million dollars".
+    _DOLLAR_AMOUNT = re.compile(
+        r"\$(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?"
+        r"(?:\s+(thousand|million|billion|trillion))?(?![\d%])",
+        re.IGNORECASE,
+    )
+
+    @staticmethod
+    def _spell_dollars(match: re.Match) -> str:
+        whole, fraction, scale = match.groups()
+        if scale:
+            amount = whole if fraction is None else f"{whole}.{fraction}"
+            return f"{amount} {scale.lower()} dollars"
+        dollars = int(whole.replace(",", ""))
+        cents = 0
+        if fraction is not None:
+            if len(fraction) > 2:
+                return match.group(0)
+            cents = int(fraction.ljust(2, "0"))
+        parts = []
+        if dollars or not cents:
+            parts.append(f"{whole} dollar" + ("" if dollars == 1 else "s"))
+        if cents:
+            parts.append(f"{cents} cent" + ("" if cents == 1 else "s"))
+        return " and ".join(parts)
+
     @staticmethod
     def normalize_text(text) -> str:
-        return text.strip()
+        return Tokenizer._DOLLAR_AMOUNT.sub(
+            Tokenizer._spell_dollars, text.strip()
+        )
 
     def tokenize(self, phonemes, limit: int | None = MAX_PHONEME_LENGTH):
         """Map phonemes to token ids, dropping anything outside the vocabulary."""
