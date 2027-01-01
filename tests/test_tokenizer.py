@@ -42,3 +42,24 @@ def test_system_espeak_uses_its_own_data(monkeypatch, lib_path):
     )
     resolved = tokenizer._resolve_espeak(EspeakConfig(lib_path=lib_path))
     assert resolved == ("system-espeak", None)
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        (
+            "raise up to $260 million, nearly half of the original $504 million",
+            "raise up to 260 million dollars, "
+            "nearly half of the original 504 million dollars",
+        ),
+        ("It costs $1.", "It costs 1 dollar."),
+        ("It costs $5.", "It costs 5 dollars."),
+        ("It costs $1.50.", "It costs 1 dollar and 50 cents."),
+        ("It costs $0.99.", "It costs 99 cents."),
+        ("It costs $1,000.", "It costs 1,000 dollars."),
+        ("It costs $2.5 billion.", "It costs 2.5 billion dollars."),
+        ("No currency here.", "No currency here."),
+    ],
+)
+def test_dollar_amounts_are_spelled_out(text, expected):
+    assert Tokenizer.normalize_text(text) == expected
